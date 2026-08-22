@@ -206,7 +206,7 @@ export class DiscordClient {
   async announceRelease(event: ReleaseEvent): Promise<void> {
     const release = event.release;
     const title = release.name?.trim() || release.tag_name;
-    const notes = release.body?.trim() || "A new version of Wayne's Game Night is available.";
+    const notes = release.body?.trim() || "A new version of Wangz Game Night is available.";
     await this.#request(`/channels/${this.#releaseChannelId}/messages`, {
       method: "POST",
       body: JSON.stringify({

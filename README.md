@@ -1,4 +1,4 @@
-# Wayne's Game Night Discord Bot
+# Wangz Game Night Discord Bot
 
 A small Discord-to-GitHub bridge for the [`perrykennethw/Wangz-Gamenight`](https://github.com/perrykennethw/Wangz-Gamenight) community.
 
@@ -38,7 +38,7 @@ Create the `user-feedback` and `discord` labels in `Wangz-Gamenight`, or change 
 ### 1. Create the Discord application
 
 1. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications).
-2. Add a bot, install it in the Wayne's Game Night server, and give it **View Channels**, **Send Messages**, and **Embed Links** in the release channel.
+2. Add a bot, install it in the Wangz Game Night server, and give it **View Channels**, **Send Messages**, and **Embed Links** in the release channel.
 3. Copy the application ID, public key, bot token, server ID, and release-channel ID into `.env`.
 4. Expose the local server temporarily (for example, with a tunnel) and set the application's **Interactions Endpoint URL** to `https://YOUR-HOST/interactions`.
 5. Register the guild command:

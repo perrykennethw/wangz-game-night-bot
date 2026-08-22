@@ -99,7 +99,7 @@ export function createApp(options: {
     }
 
     if (interaction.guild_id !== config.discord.guildId) {
-      response.json(ephemeral("This bot only accepts feedback from the Wayne's Game Night server."));
+      response.json(ephemeral("This bot only accepts feedback from the Wangz Game Night server."));
       return;
     }
 

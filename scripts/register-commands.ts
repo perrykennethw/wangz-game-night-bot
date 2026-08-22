@@ -11,7 +11,7 @@ const response = await fetch(url, {
   },
   body: JSON.stringify({
     name: "feedback",
-    description: "Send feedback about Wayne's Game Night",
+    description: "Send feedback about Wangz Game Night",
     type: 1,
     dm_permission: false,
   }),

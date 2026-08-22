@@ -11,5 +11,5 @@ const discord = new DiscordClient(config.discord);
 const app = createApp({ config, feedbackIntake, discord });
 
 app.listen(config.port, () => {
-  console.log(`Wayne's Game Night bot listening on port ${config.port}`);
+  console.log(`Wangz Game Night bot listening on port ${config.port}`);
 });
