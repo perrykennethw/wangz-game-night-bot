@@ -6,6 +6,8 @@ A small Discord-to-GitHub bridge for the [`perrykennethw/Wangz-Gamenight`](https
 - The bot compares the report with open GitHub issues.
 - A likely duplicate becomes a comment on the existing issue, so the new context is not lost.
 - New feedback becomes a labeled GitHub issue with a link back to the Discord channel.
+- The originating channel receives a public thank-you that mentions only the reporter.
+- Reporters are notified when their issue is completed and again when its fix is labeled `released`.
 - Published GitHub releases are announced in a configured Discord channel.
 
 The bot receives Discord interactions over HTTP. It does not connect to the Discord Gateway, read ordinary messages, or require privileged message-content intent.
@@ -18,9 +20,13 @@ Discord /feedback -> signed /interactions request -> FeedbackIntake
                                                     `-- no similar issue  -> create issue
 
 GitHub release -> signed /webhooks/github request -> Discord release channel
+GitHub issue closed as completed -> original Discord channel -> "marked complete"
+GitHub issue labeled released -> original Discord channel -> "fix is live"
 ```
 
 Duplicate detection first checks a stable fingerprint embedded in issues created by the bot, then compares significant words in the new summary with the latest 100 open issues. The similarity threshold is deliberately conservative. When uncertain, the bot creates an issue and leaves final duplicate triage to a maintainer.
+
+Each issue and duplicate comment stores hidden Discord subscriber metadata. Status notifications group and deduplicate all reporters by their original channel. A durable GitHub comment records successful notification, and deterministic Discord nonces protect against near-simultaneous webhook retries.
 
 ## Local setup
 
@@ -33,12 +39,12 @@ npm run test
 npm run dev
 ```
 
-Create the `user-feedback` and `discord` labels in `Wangz-Gamenight`, or change `GITHUB_FEEDBACK_LABELS` to labels that already exist.
+Create the `user-feedback`, `discord`, and `released` labels in `Wangz-Gamenight`. You can change their names with `GITHUB_FEEDBACK_LABELS` and `GITHUB_RELEASED_LABEL`.
 
 ### 1. Create the Discord application
 
 1. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications).
-2. Add a bot, install it in the Wangz Game Night server, and give it **View Channels**, **Send Messages**, and **Embed Links** in the release channel.
+2. Add a bot, install it in the Wangz Game Night server, and give it **View Channels**, **Send Messages**, and **Embed Links** in the release and feedback channels.
 3. Copy the application ID, public key, bot token, server ID, and release-channel ID into `.env`.
 4. Expose the local server temporarily (for example, with a tunnel) and set the application's **Interactions Endpoint URL** to `https://YOUR-HOST/interactions`.
 5. Register the guild command:
@@ -62,9 +68,11 @@ In `Wangz-Gamenight` repository settings, add a webhook with:
 - Payload URL: `https://YOUR-HOST/webhooks/github`
 - Content type: `application/json`
 - Secret: the same random value as `GITHUB_WEBHOOK_SECRET`
-- Events: **Releases** only
+- Events: **Issues** and **Releases**
 
 The endpoint validates `X-Hub-Signature-256`, ignores other repositories and event types, and returns an error when Discord posting fails so GitHub can retry the delivery.
+
+Closing an issue as **Completed** sends a completion update; **Duplicate** and **Not planned** closures do not notify reporters. Apply the configured `released` label only after the fix is deployed to send the “fix is live” update. Webhook redeliveries do not intentionally notify reporters twice.
 
 ## Verification
 
@@ -100,4 +108,5 @@ Store secrets in Secret Manager instead of committing `.env`. `--no-cpu-throttli
 - Duplicate matching covers the latest 100 open issues and does not use an LLM.
 - Attachments are not collected in the first feedback form.
 - Release-delivery deduplication is in memory; GitHub's signed delivery retries remain the primary reliability mechanism.
+- Feedback-status idempotency uses GitHub issue comments; notification lookup covers the issue body and latest 100 comments.
 - The bot only accepts interactions from the configured Discord server.

@@ -21,6 +21,10 @@ export interface TrackedIssue {
   htmlUrl: string;
 }
 
+export interface IssueComment {
+  body: string | null;
+}
+
 export interface IssueTracker {
   listOpenIssues(): Promise<TrackedIssue[]>;
   createIssue(input: {
@@ -28,8 +32,11 @@ export interface IssueTracker {
     body: string;
     labels: string[];
   }): Promise<TrackedIssue>;
+  listIssueComments(issueNumber: number): Promise<IssueComment[]>;
   addComment(issueNumber: number, body: string): Promise<void>;
 }
+
+export type FeedbackStatus = "completed" | "released";
 
 export type FeedbackIntakeResult =
   | { outcome: "created"; issue: TrackedIssue }

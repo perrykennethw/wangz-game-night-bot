@@ -11,7 +11,16 @@ import {
 } from "./discord.js";
 import { verifyDiscordRequest } from "./discord-signature.js";
 import type { FeedbackIntake } from "./feedback-intake.js";
-import { verifyGitHubSignature, type ReleaseEvent } from "./github.js";
+import {
+  type FeedbackNotifier,
+  statusForIssueEvent,
+} from "./feedback-notifier.js";
+import {
+  trackedIssueFromEvent,
+  verifyGitHubSignature,
+  type IssueEvent,
+  type ReleaseEvent,
+} from "./github.js";
 
 function header(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -65,9 +74,10 @@ class ReleaseDeliveryTracker {
 export function createApp(options: {
   config: Config;
   feedbackIntake: FeedbackIntake;
+  feedbackNotifier: FeedbackNotifier;
   discord: DiscordClient;
 }) {
-  const { config, feedbackIntake, discord } = options;
+  const { config, feedbackIntake, feedbackNotifier, discord } = options;
   const app = express();
   const releases = new ReleaseDeliveryTracker();
 
@@ -131,7 +141,14 @@ export function createApp(options: {
 
       void feedbackIntake
         .submit(feedback)
-        .then((result) => discord.finishFeedback(interaction.token, result))
+        .then(async (result) => {
+          await discord.finishFeedback(interaction.token, result);
+          try {
+            await feedbackNotifier.acknowledge(feedback, result);
+          } catch (acknowledgementError) {
+            console.error("Public feedback acknowledgement failed", acknowledgementError);
+          }
+        })
         .catch(async (error: unknown) => {
           console.error("Feedback submission failed", error);
           try {
@@ -154,37 +171,68 @@ export function createApp(options: {
       return;
     }
 
-    if (header(request.headers["x-github-event"]) !== "release") {
-      response.status(204).end();
-      return;
-    }
-
-    let event: ReleaseEvent;
-    try {
-      event = jsonBody<ReleaseEvent>(body);
-    } catch {
-      response.status(400).send("Invalid JSON");
-      return;
-    }
-
+    const eventName = header(request.headers["x-github-event"]);
     const expectedRepository = `${config.github.owner}/${config.github.repo}`.toLowerCase();
-    const isPublishAction = event.action === "published" || event.action === "created";
-    if (
-      !isPublishAction ||
-      event.release.draft ||
-      !event.release.published_at ||
-      event.repository.full_name.toLowerCase() !== expectedRepository
-    ) {
-      response.status(204).end();
+
+    if (eventName === "issues") {
+      let event: IssueEvent;
+      try {
+        event = jsonBody<IssueEvent>(body);
+      } catch {
+        response.status(400).send("Invalid JSON");
+        return;
+      }
+      const status = statusForIssueEvent(event, config.github.releasedLabel);
+      if (
+        !status ||
+        event.repository.full_name.toLowerCase() !== expectedRepository
+      ) {
+        response.status(204).end();
+        return;
+      }
+
+      try {
+        await feedbackNotifier.notifyIssueStatus(trackedIssueFromEvent(event), status);
+        response.status(204).end();
+      } catch (error) {
+        console.error("Feedback status notification failed", error);
+        response.status(502).send("Discord notification failed; GitHub may retry this delivery.");
+      }
       return;
     }
 
-    try {
-      await releases.announceOnce(event.release.id, () => discord.announceRelease(event));
+    if (eventName === "release") {
+      let event: ReleaseEvent;
+      try {
+        event = jsonBody<ReleaseEvent>(body);
+      } catch {
+        response.status(400).send("Invalid JSON");
+        return;
+      }
+      const isPublishAction = event.action === "published" || event.action === "created";
+      if (
+        !isPublishAction ||
+        event.release.draft ||
+        !event.release.published_at ||
+        event.repository.full_name.toLowerCase() !== expectedRepository
+      ) {
+        response.status(204).end();
+        return;
+      }
+
+      try {
+        await releases.announceOnce(event.release.id, () => discord.announceRelease(event));
+        response.status(204).end();
+      } catch (error) {
+        console.error("Release announcement failed", error);
+        response.status(502).send("Discord announcement failed; GitHub may retry this delivery.");
+      }
+      return;
+    }
+
+    if (eventName !== "issues" && eventName !== "release") {
       response.status(204).end();
-    } catch (error) {
-      console.error("Release announcement failed", error);
-      response.status(502).send("Discord announcement failed; GitHub may retry this delivery.");
+      return;
     }
   });
 

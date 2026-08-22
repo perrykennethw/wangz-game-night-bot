@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { IssueTracker, TrackedIssue } from "./types.js";
+import type { IssueComment, IssueTracker, TrackedIssue } from "./types.js";
 
 interface GitHubIssueResponse {
   number: number;
@@ -23,6 +23,32 @@ export interface ReleaseEvent {
   };
   repository: {
     full_name: string;
+  };
+}
+
+export interface IssueEvent {
+  action: string;
+  issue: {
+    number: number;
+    title: string;
+    body: string | null;
+    html_url: string;
+    state_reason: string | null;
+  };
+  label?: {
+    name: string;
+  } | null;
+  repository: {
+    full_name: string;
+  };
+}
+
+export function trackedIssueFromEvent(event: IssueEvent): TrackedIssue {
+  return {
+    number: event.issue.number,
+    title: event.issue.title,
+    body: event.issue.body,
+    htmlUrl: event.issue.html_url,
   };
 }
 
@@ -90,6 +116,12 @@ export class GitHubIssueTracker implements IssueTracker {
     await this.#request(
       `/repos/${encodeURIComponent(this.#owner)}/${encodeURIComponent(this.#repo)}/issues/${issueNumber}/comments`,
       { method: "POST", body: JSON.stringify({ body }) },
+    );
+  }
+
+  async listIssueComments(issueNumber: number): Promise<IssueComment[]> {
+    return this.#request<IssueComment[]>(
+      `/repos/${encodeURIComponent(this.#owner)}/${encodeURIComponent(this.#repo)}/issues/${issueNumber}/comments?per_page=100&sort=created&direction=desc`,
     );
   }
 }

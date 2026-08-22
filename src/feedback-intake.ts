@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { subscriberMarker } from "./feedback-subscriptions.js";
 import type {
   Feedback,
   FeedbackIntakeResult,
@@ -102,6 +103,7 @@ function issueBody(feedback: Feedback): string {
     `**Discord context:** ${discordLocation(feedback)}`,
     "",
     marker(feedback.summary),
+    subscriberMarker(feedback),
   ].join("\n");
 }
 
@@ -114,6 +116,8 @@ function duplicateComment(feedback: Feedback): string {
     `**Category:** ${feedback.category}`,
     `**Reported by:** ${withoutGitHubMentions(feedback.reporter.displayName)} (Discord user \`${feedback.reporter.discordUserId}\`)`,
     `**Discord context:** ${discordLocation(feedback)}`,
+    "",
+    subscriberMarker(feedback),
   ].join("\n");
 }
 

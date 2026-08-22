@@ -1,4 +1,10 @@
-import type { Feedback, FeedbackCategory, FeedbackIntakeResult } from "./types.js";
+import type {
+  Feedback,
+  FeedbackCategory,
+  FeedbackIntakeResult,
+  FeedbackStatus,
+  TrackedIssue,
+} from "./types.js";
 import type { ReleaseEvent } from "./github.js";
 
 export const InteractionType = {
@@ -201,6 +207,44 @@ export class DiscordClient {
         allowed_mentions: { parse: [] },
       }),
     }, false);
+  }
+
+  async acknowledgeFeedback(
+    feedback: Feedback,
+    result: FeedbackIntakeResult,
+  ): Promise<void> {
+    const issue = result.issue;
+    const action = result.outcome === "created" ? "is now tracked as" : "was added to";
+    await this.#request(`/channels/${feedback.source.channelId}/messages`, {
+      method: "POST",
+      body: JSON.stringify({
+        content: `<@${feedback.reporter.discordUserId}> Thanks for the feedback! It ${action} [issue #${issue.number}](${issue.htmlUrl}).`,
+        allowed_mentions: { users: [feedback.reporter.discordUserId] },
+      }),
+    });
+  }
+
+  async notifyFeedbackSubscribers(input: {
+    channelId: string;
+    userIds: string[];
+    issue: TrackedIssue;
+    status: FeedbackStatus;
+    nonce: string;
+  }): Promise<void> {
+    const mentions = input.userIds.map((userId) => `<@${userId}>`).join(" ");
+    const update =
+      input.status === "released"
+        ? `The fix for [issue #${input.issue.number}](${input.issue.htmlUrl}) is now live.`
+        : `Your feedback in [issue #${input.issue.number}](${input.issue.htmlUrl}) has been marked complete.`;
+    await this.#request(`/channels/${input.channelId}/messages`, {
+      method: "POST",
+      body: JSON.stringify({
+        content: `${mentions} Good news—${update} Thanks for helping improve Wangz Game Night!`,
+        allowed_mentions: { users: input.userIds },
+        nonce: input.nonce,
+        enforce_nonce: true,
+      }),
+    });
   }
 
   async announceRelease(event: ReleaseEvent): Promise<void> {

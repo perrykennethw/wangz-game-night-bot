@@ -6,7 +6,7 @@ import {
   findSimilarIssue,
   summarySimilarity,
 } from "../src/feedback-intake.js";
-import type { Feedback, IssueTracker, TrackedIssue } from "../src/types.js";
+import type { Feedback, IssueComment, IssueTracker, TrackedIssue } from "../src/types.js";
 
 const feedback: Feedback = {
   summary: "Buzzer stays disabled after round",
@@ -35,6 +35,10 @@ class FakeTracker implements IssueTracker {
     };
     this.issues.push(issue);
     return issue;
+  }
+
+  async listIssueComments(_issueNumber: number): Promise<IssueComment[]> {
+    return this.comments.map((comment) => ({ body: comment.body }));
   }
 
   async addComment(issueNumber: number, body: string): Promise<void> {
@@ -75,6 +79,7 @@ describe("FeedbackIntake", () => {
     assert.deepEqual(tracker.created[0]?.labels, ["user-feedback", "discord"]);
     assert.match(tracker.created[0]?.body || "", /Discord user `123`/);
     assert.match(tracker.created[0]?.body || "", /discord-feedback-fingerprint/);
+    assert.match(tracker.created[0]?.body || "", /wangz-feedback-subscriber/);
   });
 
   it("comments on an existing issue instead of creating a duplicate", async () => {
@@ -95,6 +100,7 @@ describe("FeedbackIntake", () => {
     assert.equal(tracker.created.length, 0);
     assert.equal(tracker.comments[0]?.issueNumber, 7);
     assert.match(tracker.comments[0]?.body || "", /both player buzzers remain gray/);
+    assert.match(tracker.comments[0]?.body || "", /wangz-feedback-subscriber/);
   });
 
   it("serializes concurrent submissions so they cannot create duplicate issues", async () => {

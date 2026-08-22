@@ -14,6 +14,7 @@ export interface Config {
     owner: string;
     repo: string;
     feedbackLabels: string[];
+    releasedLabel: string;
     webhookSecret: string;
   };
 }
@@ -51,6 +52,7 @@ export function loadConfig(): Config {
         .split(",")
         .map((label) => label.trim())
         .filter(Boolean),
+      releasedLabel: process.env.GITHUB_RELEASED_LABEL?.trim() || "released",
       webhookSecret: required("GITHUB_WEBHOOK_SECRET"),
     },
   };
